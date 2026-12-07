@@ -145,6 +145,7 @@ curl -H "Authorization: Bearer $KEY" \
 | `breakdown` | `property=` any dimension above except `goal`, or `event`. Optional `limit` (max 500, default 100) | Dimensions: `{ value, visitors, pageviews, visits, bounce_rate, visit_duration, percentage }`, plus `time_on_page` and `scroll_depth` for `page`. `entry_page` / `exit_page`: the same fields, grouped per visit. `event` and `prop:<key>`: `{ value, visitors, events, conversion_rate, revenue, currency }`. Missing values appear as `(none)`; for `source` as `Direct / None` |
 | `goals` | | `[{ id, type, value, props, visitors, events, conversion_rate }]` |
 | `realtime` | | `{ "visitors": n }`, unique visitors in the last 5 minutes. No date parameters |
+| `live` | | Last 30 minutes: `visitors` (last 5 minutes), `minutes[]`, `pages`, `sources`, `countries`, `devices` (last 5 minutes) and `recent[]` events. No date parameters |
 | `meta` | | `{ timezone, today, first_date }`: the site timezone, today's date in it, and the day of the first event. Use `first_date` to `today` for "all time". No date parameters |
 | `export` | optional `name=` | CSV export; see below |
 

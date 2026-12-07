@@ -11,7 +11,7 @@ Stack: Node.js 22 + TypeScript (Fastify), PostgreSQL 17, React + Vite dashboard,
 ## Features
 
 - **Privacy by design**: no cookies, no raw IP addresses stored, visitor identity is a daily-rotating salted hash. See [Architecture](docs/ARCHITECTURE.md#privacy-model).
-- **Metrics**: unique visitors, visits, pageviews, views per visit, bounce rate, visit duration, time on page, scroll depth, each with comparison to the previous period; click a metric to chart it. Realtime visitor count.
+- **Metrics**: unique visitors, visits, pageviews, views per visit, bounce rate, visit duration, time on page, scroll depth, each with comparison to the previous period; click a metric to chart it. Realtime visitor count and a **Live** tab with the last 30 minutes (visitors per minute, active pages, sources, countries, devices, recent activity).
 - **Breakdowns** with visitors, %, views, bounce rate and duration per row: top / entry / exit pages, hostnames, channels, sources, referrer URLs, UTM source/medium/campaign/term/content, countries, regions and cities (optional city database), browsers and OS (with versions), devices, screen sizes, and custom events.
 - **Filters** with *is / is not / contains / does not contain / matches*, multiple values and filtering by goal. Click any row to filter the whole dashboard.
 - **Date ranges**: today, yesterday, 7/30 days, month to date, last month, 6/12 months, all time, custom range; hour/day/month intervals; auto-refresh; per-site **timezone**.
@@ -20,7 +20,8 @@ Stack: Node.js 22 + TypeScript (Fastify), PostgreSQL 17, React + Vite dashboard,
 - **CSV export** of every report (one ZIP, or a single CSV) from the dashboard or the API.
 - **Multi-site** with login, read-only **shared links**, and **API keys** for the Stats API. Keys can be shown with an eye icon and copied at any time (stored encrypted, see [Deployment](docs/DEPLOYMENT.md#api-key-encryption)).
 - **Tracker extras**: outbound link, file download and 404 tracking, tagged events (CSS classes), engagement time and scroll depth, path include/exclude, proxy support.
-- **Exclude yourself** by IP or CIDR range (`IGNORE_IPS`) or per device; see [Integration](docs/INTEGRATION.md#6-excluding-yourself).
+- **WordPress plugin** and install guides for Shopify, Wix, Squarespace, Webflow, Ghost, Joomla, Drupal and Google Tag Manager; see [Integration](docs/INTEGRATION.md#platforms).
+- **Exclude yourself** by IP or CIDR range (per site in the dashboard, or server-wide with `IGNORE_IPS`) or per device; see [Integration](docs/INTEGRATION.md#6-excluding-yourself).
 - **Single-page-app support** in the tracker (`pushState`, `popstate`, `hashchange`) and custom events via `track()`.
 
 ## Quick start
