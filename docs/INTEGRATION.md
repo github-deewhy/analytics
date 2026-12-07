@@ -12,6 +12,31 @@ Open the site, then **Settings → Tracking snippet → Copy**. Paste it into th
 <script defer data-domain="example.com" src="https://YOUR-ANALYTICS-HOST/js/script.js"></script>
 ```
 
+## Platforms
+
+The same one-line script works everywhere you can add code to the `<head>`. In the dashboard the site's **Settings → Tracking snippet** has a platform picker with these steps and the WordPress plugin download.
+
+- **WordPress**: download the plugin from `/api/integrations/wordpress.zip` on your server (the server address is pre-filled), upload it under Plugins → Add New → Upload Plugin, activate it and check Settings → Cookieless Analytics. Logged-in administrators are not counted by default; optimisation plugins cannot delay or combine the script. Without the plugin, paste the snippet into the theme header.
+- **Shopify**: Online Store → Themes → Edit code → `layout/theme.liquid`, paste before `</head>`. Checkout pages are controlled by Shopify and are not covered.
+- **Wix**: Settings → Custom code → add the snippet to Head on all pages (may need a Premium plan with a domain).
+- **Squarespace**: Settings → Advanced → Code injection → Header (only on plans that include it).
+- **Webflow**: Site settings → Custom code → Head code, then publish (paid site plan).
+- **Ghost**: Settings → Advanced → Code injection → Site header.
+- **Joomla / Drupal**: add the snippet to the template's `<head>` (`index.php`, `html.html.twig`) or use a module/extension that injects head code.
+- **Google Tag Manager**: a Custom HTML tag on All Pages with this loader (the plain tag can lose `data-domain`):
+
+```html
+<script>
+(function () {
+  var s = document.createElement('script');
+  s.defer = true;
+  s.src = 'https://YOUR-ANALYTICS-HOST/js/script.js';
+  s.setAttribute('data-domain', 'example.com');
+  document.head.appendChild(s);
+})();
+</script>
+```
+
 ### Already have the snippet on a site?
 
 Keep it as it is. The snippet did not change in 2.0: same line, same URL, same attributes. The tracker is served by your analytics server, so every site picks up the new version by itself once its cached copy of `script.js` expires (at most one hour). Nothing needs to be re-embedded.
@@ -92,7 +117,9 @@ localStorage.setItem('analytics_ignore', 'true')
 
 Remove the key to track that device again.
 
-To exclude an IP address or range for every device on it (an office, your home or a VPN), list it in `IGNORE_IPS` in the server's `.env`, comma-separated, and restart the app:
+To exclude an IP address or range for every device on it (an office, your home or a VPN) for one site, add it in the dashboard under the site's **Settings → Excluded IP addresses**. "Add my current IP" fills in your own. It applies to new visits only, and has no effect if the site sends events through your own proxy (`data-api`). The listed addresses are stored in the database.
+
+To exclude addresses for every site on the server, list them in `IGNORE_IPS` in the server's `.env`, comma-separated, and restart the app:
 
 ```
 IGNORE_IPS=203.0.113.7,198.51.100.0/24,2001:db8::1

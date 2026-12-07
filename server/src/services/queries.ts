@@ -341,6 +341,38 @@ export async function realtime(siteId: number) {
   return rows[0].visitors as number
 }
 
+/** Last 30 minutes of activity for the Live tab. Bounded by time and never exposes visitor ids or properties. */
+export async function liveView(siteId: number) {
+  const win = `site_id = $1 AND ts > now() - interval '30 minutes' AND name <> 'engagement'`
+  const top = (col: string) =>
+    pool.query(
+      `SELECT ${col} AS value, count(DISTINCT visitor_id)::int AS visitors FROM events
+        WHERE site_id = $1 AND ts > now() - interval '5 minutes' AND name <> 'engagement' AND ${col} IS NOT NULL AND ${col} <> ''
+        GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 8`,
+      [siteId],
+    )
+  const [visitors, minutes, pages, sources, countries, devices, recent] = await Promise.all([
+    realtime(siteId),
+    pool.query(
+      `SELECT to_char(m, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS minute, coalesce(v.visitors, 0)::int AS visitors, coalesce(v.pageviews, 0)::int AS pageviews
+         FROM generate_series(date_trunc('minute', now() - interval '29 minutes'), date_trunc('minute', now()), interval '1 minute') m
+         LEFT JOIN (SELECT date_trunc('minute', ts) AS t, count(DISTINCT visitor_id) AS visitors, count(*) FILTER (WHERE name = 'pageview') AS pageviews
+                      FROM events WHERE ${win} GROUP BY 1) v ON v.t = m
+        ORDER BY m`,
+      [siteId],
+    ),
+    top('pathname'),
+    top('referrer_source'),
+    top('country'),
+    top('device'),
+    pool.query(
+      `SELECT ts, name, pathname, country, device FROM events WHERE ${win} ORDER BY ts DESC, id DESC LIMIT 20`,
+      [siteId],
+    ),
+  ])
+  return { visitors, minutes: minutes.rows, pages: pages.rows, sources: sources.rows, countries: countries.rows, devices: devices.rows, recent: recent.rows }
+}
+
 /** Timezone, first day with data and "today" in the site timezone (drives presets such as "All time"). */
 export async function siteMeta(ctx: Ctx) {
   const { rows } = await pool.query(

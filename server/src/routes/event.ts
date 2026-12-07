@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify'
-import { BlockList, isIP } from 'node:net'
+import type { BlockList } from 'node:net'
 import { z } from 'zod'
 import { pool } from '../db.js'
 import { config } from '../config.js'
 import { isBot, isLocalHost, stripWww } from '../services/enrich.js'
 import { recordEvent } from '../services/ingest.js'
+import { ipListed, parseIpList } from '../services/ipfilter.js'
 
 const body = z.object({
   n: z.string().min(1).max(120), // event name
@@ -18,30 +19,19 @@ const body = z.object({
   sd: z.number().min(0).max(100).nullish(), // engagement: max scroll depth %
 })
 
-const ignored = new BlockList()
-for (const entry of config.ignoreIps) {
-  const [addr, bits] = entry.split('/')
-  const v = isIP(addr)
-  if (!v) { console.warn(`IGNORE_IPS: skipping invalid entry "${entry}"`); continue }
-  const type = v === 6 ? 'ipv6' : 'ipv4'
-  if (bits !== undefined) ignored.addSubnet(addr, Number(bits), type)
-  else ignored.addAddress(addr, type)
-}
-function isIgnoredIp(ip: string) {
-  const m = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i) // IPv4-mapped IPv6
-  const addr = m ? m[1] : ip
-  const v = isIP(addr)
-  return v !== 0 && ignored.check(addr, v === 6 ? 'ipv6' : 'ipv4')
-}
+const ignored = parseIpList(config.ignoreIps) // server-wide IGNORE_IPS
+for (const entry of ignored.invalid) console.warn(`IGNORE_IPS: skipping invalid entry "${entry}"`)
 
-const siteCache = new Map<string, { id: number | null; at: number }>()
+type CachedSite = { id: number; domain: string; ignored: BlockList }
+const siteCache = new Map<string, { site: CachedSite | null; at: number }>()
 async function findSite(domain: string) {
   const key = stripWww(domain)
   const hit = siteCache.get(key)
-  if (hit && Date.now() - hit.at < 60_000) return hit.id === null ? null : { id: hit.id, domain: key }
-  const { rows } = await pool.query('SELECT id, domain FROM sites WHERE domain = $1', [key])
-  siteCache.set(key, { id: rows[0]?.id ?? null, at: Date.now() })
-  return rows[0] ?? null
+  if (hit && Date.now() - hit.at < 60_000) return hit.site
+  const { rows } = await pool.query('SELECT id, domain, ignore_ips FROM sites WHERE domain = $1', [key])
+  const site = rows[0] ? { id: rows[0].id, domain: rows[0].domain, ignored: parseIpList(rows[0].ignore_ips).list } : null
+  siteCache.set(key, { site, at: Date.now() })
+  return site
 }
 export const clearSiteCache = () => siteCache.clear()
 
@@ -72,7 +62,7 @@ export async function eventRoutes(app: FastifyInstance) {
     const { n, u, d, r, p, w, v, e, sd } = parsed.data
     const ua = String(req.headers['user-agent'] ?? '')
     // Bots, localhost and unknown sites are silently dropped (still 202) so nothing about the setup leaks.
-    if (isBot(ua) || isIgnoredIp(req.ip)) return reply.code(202).send('ok')
+    if (isBot(ua) || ipListed(ignored.list, req.ip)) return reply.code(202).send('ok')
     let host = ''
     try {
       host = new URL(u).host
@@ -81,7 +71,7 @@ export async function eventRoutes(app: FastifyInstance) {
     }
     if (!config.trackLocalhost && isLocalHost(host)) return reply.code(202).send('ok')
     const site = await findSite(d)
-    if (!site) return reply.code(202).send('ok')
+    if (!site || ipListed(site.ignored, req.ip)) return reply.code(202).send('ok')
     await recordEvent(site, { name: n, url: u, referrer: r ?? undefined, props: p ?? undefined, width: w, revenue: v, engagementMs: e, scrollDepth: sd }, req.ip, ua)
     return reply.code(202).send('ok')
   })

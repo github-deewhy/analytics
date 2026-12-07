@@ -181,7 +181,7 @@ header.top .who { font-size: 13px; padding: 4px 10px; border-radius: 999px; back
 .card { box-shadow: var(--shadow); border-radius: 12px; }
 .stat { box-shadow: var(--shadow); border-radius: 12px; }
 .site-head h2 { font-size: 20px; letter-spacing: -.01em; }
-.site-head .live { padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); }
+.site-head .live { font: inherit; font-size: 13px; cursor: pointer; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); }
 .filter-bar { background: var(--card); border: 1px dashed var(--border); border-radius: 10px; padding: 6px 10px; }
 
 /* world map */

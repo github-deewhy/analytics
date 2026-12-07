@@ -1,6 +1,6 @@
 # Analytics
 
-**Version:** 3.3.2
+**Version:** 3.4.0
 
 Self-hosted, privacy-first web analytics. Cookieless, stores no personal data, runs entirely in Docker on top of PostgreSQL.
 

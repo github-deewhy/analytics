@@ -5,7 +5,7 @@ import { siteForRead } from '../services/auth.js'
 import { toCsv, zip } from '../services/export.js'
 import { active, featuresForOwner, propertyProviders, readGuards, reportHandlers, type Features } from '../services/extensions.js'
 import {
-  aggregate, breakdown, DIMENSIONS, goalStats, normalizeFilters, previousRange, realtime, SESSION_DIMENSIONS,
+  aggregate, breakdown, DIMENSIONS, goalStats, liveView, normalizeFilters, previousRange, realtime, SESSION_DIMENSIONS,
   siteMeta, timeseries, type Ctx, type Filters, type Interval,
 } from '../services/queries.js'
 
@@ -55,6 +55,7 @@ export async function statsRoutes(app: FastifyInstance) {
     const feats = await featuresForOwner(site.owner_id)
     const ctx: Ctx = { id: site.id, tz: site.timezone, features: feats }
 
+    if (report === 'live') return liveView(site.id)
     if (report === 'realtime') return { visitors: await realtime(site.id) }
     if (report === 'meta') return siteMeta(ctx)
 

@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.0] - 2026-12-07
+
+### Added
+- **Excluded IP addresses per site**: add IPs or ranges under Settings, with "Add my current IP". Visits from them are not recorded. Migration `009_site_ignore_ips.sql`. `IGNORE_IPS` still works server-wide.
+- **Live tab**: visitors per minute for the last 30 minutes, active pages, sources, countries, devices and a feed of recent activity, refreshed every 5 seconds. The "online now" label opens it.
+- **WordPress plugin** (`/api/integrations/wordpress.zip`, server address pre-filled; admins not tracked by default) and install guides for Shopify, Wix, Squarespace, Webflow, Ghost, Joomla, Drupal and Google Tag Manager, in the dashboard and docs.
+
 ## [3.3.2] - 2026-12-07
 
 ### Changed

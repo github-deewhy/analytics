@@ -5,6 +5,7 @@ process.env.TRACK_LOCALHOST = 'false'
 process.env.SECURE_COOKIES = 'false'
 process.env.ALLOW_REGISTRATION = 'false'
 process.env.LOG_LEVEL = 'silent'
+process.env.INTEGRATIONS_DIR = '../integrations'
 process.env.TRACKER_FILE = '../tracker/script.js'
 process.env.KEY_ENCRYPTION_SECRET = 'e2e-test-secret-0123456789'
 
@@ -211,6 +212,53 @@ describe.skipIf(!hasDb)('end to end', () => {
     })
   const range = `from=${today}&to=${today}`
   const eventCount = async () => (await pool.query('SELECT count(*)::int AS n FROM events')).rows[0].n as number
+
+  it('does not record visits from a site\'s excluded IP addresses', async () => {
+    const site = (await api('GET', '/api/sites')).body[0]
+    const url = `/api/sites/${site.id}/ignore-ips`
+    expect((await api('PUT', url, { ips: ['1.2.3.4/40'] })).status).toBe(400)
+    expect((await api('PUT', url, { ips: ['nonsense'] })).status).toBe(400)
+    const saved = await api('PUT', url, { ips: [' 192.0.2.50 ', '198.18.0.0/15', '2001:db8:1:2::/64'] })
+    expect(saved.body.ignore_ips).toEqual(['192.0.2.50', '198.18.0.0/15', '2001:db8:1:2::/64'])
+    expect((await api('GET', '/api/sites')).body[0].ignore_ips).toHaveLength(3)
+
+    const before = await eventCount()
+    for (const ip of ['192.0.2.50', '::ffff:192.0.2.50', '198.19.4.4', '2001:db8:1:2:aaaa::1']) expect((await hit('pageview', '/', { ip })).statusCode).toBe(202)
+    expect(await eventCount()).toBe(before)
+
+    const mine = await app.inject({ method: 'GET', url: '/api/my-ip', headers: { ...headers(), 'x-forwarded-for': '2001:db8::5:6:7:8' } })
+    expect(mine.json().suggested).toBe('2001:db8:0:0::/64')
+    expect((await app.inject({ method: 'GET', url: '/api/my-ip' })).statusCode).toBe(401)
+
+    await api('PUT', url, { ips: [] })
+    await hit('pageview', '/', { ip: '192.0.2.50' })
+    expect(await eventCount()).toBe(before + 1)
+    await pool.query('DELETE FROM events WHERE id = (SELECT max(id) FROM events)')
+    await pool.query('DELETE FROM sessions WHERE id = (SELECT max(id) FROM sessions)')
+  })
+
+  it('live report shows the last 30 minutes without visitor ids', async () => {
+    const r = await api('GET', '/api/stats/example.com/live')
+    expect(r.status).toBe(200)
+    expect(r.body.minutes).toHaveLength(30)
+    expect(r.body.visitors).toBeGreaterThan(0)
+    expect(r.body.pages.length).toBeGreaterThan(0)
+    expect(r.body.recent.length).toBeGreaterThan(0)
+    expect(Object.keys(r.body.recent[0]).sort()).toEqual(['country', 'device', 'name', 'pathname', 'ts'])
+    expect(r.body.recent.some((e: any) => e.name === 'engagement')).toBe(false)
+    expect((await app.inject({ method: 'GET', url: '/api/stats/example.com/live' })).statusCode).toBe(404)
+  })
+
+  it('serves the WordPress plugin zip with this server\'s address', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/integrations/wordpress.zip', headers: { host: 'stats.example.org', 'x-forwarded-proto': 'https' } })
+    expect(r.statusCode).toBe(200)
+    expect(r.headers['content-type']).toBe('application/zip')
+    const text = r.rawPayload.toString('latin1')
+    expect(text).toContain('cookieless-analytics/cookieless-analytics.php')
+    expect(text).toContain('{"server_url":"https://stats.example.org"}')
+    const bad = await app.inject({ method: 'GET', url: '/api/integrations/wordpress.zip', headers: { host: 'x.test/<?php evil' } })
+    expect(bad.rawPayload.toString('latin1')).not.toContain('evil')
+  })
 
   it('engagement pings carry time on page and never change bounce, visits, realtime or custom events', async () => {
     const before = await eventCount()

@@ -1,3 +1,4 @@
+import Platforms from './Platforms'
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from './api'
 import { Tile, type SiteRow } from './Shell'
@@ -59,8 +60,12 @@ function AddSite({ go, first, docsUrl }: { go: Go; first: boolean; docsUrl: stri
           <div className="x-row">
             <button className="x-btn" onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true) } catch { /* select it by hand */ } }}>{copied ? 'Copied' : 'Copy script'}</button>
             <button className="x-btn primary" onClick={() => go(`/site/${encodeURIComponent(added)}`)}>Open dashboard</button>
-            <a href={docsUrl}>Using WordPress or another platform?</a>
           </div>
+          <details className="x-platforms">
+            <summary>Using WordPress, Shopify, Wix or another platform?</summary>
+            <Platforms domain={added} />
+            <p className="x-muted"><a href={docsUrl}>More in the docs</a></p>
+          </details>
         </div>
       )}
     </section>

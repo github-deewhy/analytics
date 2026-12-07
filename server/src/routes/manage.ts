@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { parseIpList, suggestExclusion } from '../services/ipfilter.js'
 import { z } from 'zod'
 import { pool } from '../db.js'
 import { config } from '../config.js'
@@ -88,7 +89,7 @@ export async function manageRoutes(app: FastifyInstance) {
     const u = await requireUser(req, reply)
     if (!u) return
     const { rows } = await pool.query(
-      `SELECT s.id, s.domain, s.name, s.timezone, s.public_token IS NOT NULL AS shared, s.created_at,
+      `SELECT s.id, s.domain, s.name, s.timezone, s.public_token IS NOT NULL AS shared, s.created_at, s.ignore_ips,
               (SELECT count(DISTINCT visitor_id)::int FROM events e WHERE e.site_id = s.id AND e.ts > now() - interval '24 hours' AND e.name = 'pageview') AS visitors_24h
          FROM sites s WHERE s.owner_id = $1 ORDER BY s.created_at`,
       [u.id],
@@ -131,6 +132,28 @@ export async function manageRoutes(app: FastifyInstance) {
     if (!ok) return reply.code(400).send({ error: 'unknown timezone (use an IANA name such as Europe/Berlin)' })
     await pool.query('UPDATE sites SET timezone = $1 WHERE id = $2', [p.data.timezone, site.id])
     return { id: site.id, timezone: p.data.timezone }
+  })
+
+  // addresses whose visits are not recorded for this site
+  app.put('/api/sites/:id/ignore-ips', async (req, reply) => {
+    const u = await requireUser(req, reply)
+    if (!u) return
+    const site = await ownedSite(u, idParam(req))
+    if (!site) return reply.code(404).send({ error: 'not found' })
+    const p = z.object({ ips: z.array(z.string().max(64)).max(50) }).safeParse(req.body)
+    if (!p.success) return reply.code(400).send({ error: 'send up to 50 addresses or ranges' })
+    const { valid, invalid } = parseIpList(p.data.ips)
+    if (invalid.length) return reply.code(400).send({ error: `not an IP address or range: ${invalid.join(', ')}` })
+    await pool.query('UPDATE sites SET ignore_ips = $1 WHERE id = $2', [valid, site.id])
+    clearSiteCache()
+    return { ignore_ips: valid }
+  })
+
+  // the caller's own address as the server sees it, for "exclude my IP"
+  app.get('/api/my-ip', async (req, reply) => {
+    if (!(await requireUser(req, reply))) return
+    reply.header('cache-control', 'no-store')
+    return { ip: req.ip, suggested: suggestExclusion(req.ip) }
   })
 
   app.delete('/api/sites/:id', async (req, reply) => {

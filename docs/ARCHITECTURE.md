@@ -29,7 +29,7 @@ A single Node.js process serves the API, the tracker script and the compiled das
 
 ## Ingest pipeline
 
-1. Validate the payload; drop bots (user agent heuristics), events from IPs listed in `IGNORE_IPS` (IPs or CIDR ranges), local hosts (unless `TRACK_LOCALHOST=true`) and unknown sites. All of these still return `202`.
+1. Validate the payload; drop bots (user agent heuristics), events from IPs listed in `IGNORE_IPS` or in the site's excluded addresses (IPs or CIDR ranges, the latter stored with the site), local hosts (unless `TRACK_LOCALHOST=true`) and unknown sites. All of these still return `202`.
 2. Compute the visitor hash for the event's UTC day.
 3. Parse user agent (browser and OS with major versions, device class), viewport width (screen size class), referrer (self-referrals are discarded; common hosts are normalised, for example `t.co` to Twitter), the traffic channel (Direct, Organic Search, Organic Social, Paid Search/Social/Other, Email, Referral), UTM parameters including term and content, and country, region and city (optional GeoIP databases).
 4. Engagement events (time on page, scroll depth) only extend the end time of the visitor's open session. They never create a session, never count as a pageview or interaction, and are dropped if the visitor has no open session.

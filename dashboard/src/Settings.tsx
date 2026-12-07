@@ -1,8 +1,9 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from './api'
+import Platforms from './Platforms'
 import { ee, useFeatures } from './extensions'
 
-interface Site { id: number; domain: string; timezone: string }
+interface Site { id: number; domain: string; timezone: string; ignore_ips: string[] }
 interface Goal { id: number; type: 'page' | 'event'; value: string; props?: Record<string, string> | null }
 interface Key { id: number; name: string; created_at: string; key_prefix: string | null; last_used_at: string | null; revealable: boolean }
 
@@ -18,6 +19,7 @@ export default function Settings({ domain, onSiteChanged }: { domain: string; on
     <div className="stack">
       <Snippet domain={domain} />
       <Timezone site={site} onChanged={(tz) => { setSite({ ...site, timezone: tz }); onSiteChanged?.() }} />
+      <ExcludedIps site={site} onChanged={(ignore_ips) => setSite({ ...site, ignore_ips })} />
       <GoalsEditor id={siteId} />
       <Annotations id={siteId} />
       {(ee.settingsSections ?? []).filter((s) => features.includes(s.id)).map((s) => <div key={s.id}>{s.render({ siteId })}</div>)}
@@ -78,6 +80,10 @@ function Snippet({ domain }: { domain: string }) {
       <pre className="code">{code}</pre>
       <div><CopyButton text={code} /></div>
       <details>
+        <summary className="muted">WordPress, Shopify, Wix and other platforms</summary>
+        <Platforms domain={domain} className="stack" />
+      </details>
+      <details>
         <summary className="muted">Optional script attributes and tagged events</summary>
         <ul className="muted" style={{ margin: '8px 0 0', paddingLeft: 20 }}>
           <li><code>data-exclude="/admin*,/preview/*"</code> / <code>data-include="/blog/*"</code> — skip or restrict paths (<code>*</code> wildcard)</li>
@@ -88,6 +94,47 @@ function Snippet({ domain }: { domain: string }) {
           {features.includes('revenue') && <li>Revenue: <code>track('Purchase', {'{}'}, {'{ revenue: { amount: 29.9, currency: "EUR" } }'})</code></li>}
         </ul>
       </details>
+    </div>
+  )
+}
+
+function ExcludedIps({ site, onChanged }: { site: Site; onChanged: (ips: string[]) => void }) {
+  const [value, setValue] = useState('')
+  const [mine, setMine] = useState<{ ip: string; suggested: string } | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => { api('GET', '/api/my-ip').then(setMine, () => {}) }, [])
+  const save = async (ips: string[]) => {
+    setError('')
+    try {
+      onChanged((await api('PUT', `/api/sites/${site.id}/ignore-ips`, { ips })).ignore_ips)
+      setValue('')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  const add = (e: FormEvent) => {
+    e.preventDefault()
+    if (value.trim()) save([...site.ignore_ips, value.trim()])
+  }
+  return (
+    <div className="card stack">
+      <h3>Excluded IP addresses</h3>
+      <p className="muted" style={{ margin: 0 }}>Visits from these addresses are not counted: your home, office or VPN. Applies to new visits only.</p>
+      {site.ignore_ips.map((ip) => (
+        <div className="row" key={ip}>
+          <code>{ip}</code>
+          <button className="btn small" aria-label={`Remove ${ip}`} onClick={() => save(site.ignore_ips.filter((x) => x !== ip))}>Remove</button>
+        </div>
+      ))}
+      <form className="row" onSubmit={add}>
+        <input aria-label="IP address or range" placeholder="203.0.113.7 or 198.51.100.0/24" value={value} onChange={(e) => setValue(e.target.value)} />
+        <button className="btn" type="submit">Add</button>
+        {mine && !site.ignore_ips.includes(mine.suggested) && (
+          <button className="btn" type="button" onClick={() => save([...site.ignore_ips, mine.suggested])}>Add my current IP ({mine.suggested})</button>
+        )}
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+      <p className="muted small-text" style={{ margin: 0 }}>Your connection may use both an IPv4 and an IPv6 address; add both. This has no effect if your site sends events through your own proxy (<code>data-api</code>).</p>
     </div>
   )
 }

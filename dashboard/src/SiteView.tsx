@@ -11,6 +11,7 @@ import Settings from './Settings'
 import { ee, useExtraColumns, useFeatures, useKeyedDimensions, useReport, type Common, type SetFilter } from './extensions'
 import { NameCell, type Row } from './ui'
 
+import Realtime from './Realtime'
 const WorldMap = lazy(() => import('./WorldMap')) // keeps the map shapes out of the main bundle
 
 interface Agg {
@@ -82,10 +83,10 @@ export default function SiteView({ domain, token, onBack, bare }: { domain: stri
       {!bare && <div className="site-head">
         {onBack && <button className="btn small" onClick={onBack} aria-label="Back to all sites">←</button>}
         <h2>{domain}</h2>
-        <span className="live" title="Visitors with activity in the last 5 minutes"><span className="dot" /> {live ?? '–'} online now</span>
+        <button className="live" title="Visitors with activity in the last 5 minutes. Open the live view." onClick={() => setTab('live')}><span className="dot" /> {live ?? '–'} online now</button>
       </div>}
 
-      <div className="toolbar">
+      {tab !== 'live' && <div className="toolbar">
         <div className="toolbar-group">
           <select aria-label="Date range" value={preset} onChange={(e) => setPreset(e.target.value)}>
             {Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -110,7 +111,7 @@ export default function SiteView({ domain, token, onBack, bare }: { domain: stri
           {includesToday && <label className="check"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Auto-refresh</label>}
           {range && <a className="btn" href={exportUrl(domain, range, filters, token)} download title="Download every report as CSV files in one ZIP">Export CSV</a>}
         </div>
-      </div>
+      </div>}
 
       {nFilters > 0 && (
         <div className="filter-bar" aria-label="Active filters">
@@ -133,13 +134,14 @@ export default function SiteView({ domain, token, onBack, bare }: { domain: stri
       )}
 
       <div className="tabs" role="tablist">
-        {[['overview', 'Overview'], ['goals', 'Goals'], ...extraTabs.map((t) => [t.id, t.label]), ...(readOnly ? [] : [['settings', 'Settings']])].map(([id, label]) => (
+        {[['overview', 'Overview'], ['live', 'Live'], ['goals', 'Goals'], ...extraTabs.map((t) => [t.id, t.label]), ...(readOnly ? [] : [['settings', 'Settings']])].map(([id, label]) => (
           <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
-      {!common && !error && tab !== 'settings' && <p className="muted">Loading…</p>}
+      {!common && !error && tab !== 'settings' && tab !== 'live' && <p className="muted">Loading…</p>}
+      {tab === 'live' && <Realtime domain={domain} token={token} />}
       {common && tab === 'overview' && <Overview {...common} setFilter={setFilter} />}
       {common && tab === 'goals' && <Goals {...common} setFilter={setFilter} />}
       {common && extraTabs.map((t) => tab === t.id && <div key={t.id}>{t.render(common)}</div>)}

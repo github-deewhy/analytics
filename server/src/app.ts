@@ -1,7 +1,8 @@
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { zip } from './services/export.js'
 import path from 'node:path'
 import { config } from './config.js'
 import { pool } from './db.js'
@@ -42,6 +43,20 @@ export async function buildApp() {
       .header('cache-control', 'public, max-age=3600')
       .header('access-control-allow-origin', '*')
       .send(readFileSync(trackerPath))
+  })
+
+  // WordPress plugin, with this server's address pre-filled (taken from the request, only if it is a plain origin)
+  const wpDir = path.resolve(config.integrationsDir, 'wordpress', 'cookieless-analytics')
+  app.get('/api/integrations/wordpress.zip', async (req, reply) => {
+    const origin = `${req.protocol}://${req.headers.host ?? ''}`
+    const files = readdirSync(wpDir).filter((f) => f !== 'defaults.json').sort()
+    const entries = files.map((f) => ({ name: `cookieless-analytics/${f}`, data: readFileSync(path.join(wpDir, f), 'utf8') }))
+    if (/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(origin)) entries.push({ name: 'cookieless-analytics/defaults.json', data: JSON.stringify({ server_url: origin }) + '\n' })
+    reply
+      .header('content-type', 'application/zip')
+      .header('content-disposition', 'attachment; filename="cookieless-analytics.zip"')
+      .header('cache-control', 'no-store')
+      .send(zip(entries))
   })
 
   await app.register(eventRoutes)

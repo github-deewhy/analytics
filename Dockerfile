@@ -11,6 +11,7 @@ RUN cd server && npm ci
 FROM server-deps AS test
 COPY server ./server
 COPY tracker ./tracker
+COPY integrations ./integrations
 WORKDIR /app/server
 CMD ["npm", "test"]
 
@@ -36,6 +37,7 @@ COPY --from=server-build /app/server/dist ./dist
 COPY server/package.json ./package.json
 COPY server/migrations ./migrations
 COPY tracker/script.js ./tracker/script.js
+COPY integrations ./integrations
 COPY --from=dashboard-build /app/dashboard/dist ./public
 USER node
 EXPOSE 18741

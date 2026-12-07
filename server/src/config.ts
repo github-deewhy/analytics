@@ -14,5 +14,6 @@ export const config = {
   // comma-separated IPs or CIDRs whose events are never recorded (your own IPs)
   ignoreIps: (process.env.IGNORE_IPS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
   dashboardDir: process.env.DASHBOARD_DIR ?? 'public',
+  integrationsDir: process.env.INTEGRATIONS_DIR ?? 'integrations',
   trackerFile: process.env.TRACKER_FILE ?? 'tracker/script.js',
 }

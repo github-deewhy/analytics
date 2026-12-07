@@ -113,3 +113,7 @@
   .x-main { padding: 24px 16px 64px; }
   .x h1 { font-size: 24px; }
 }
+
+.x-platforms { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.x-platforms summary { cursor: pointer; font-weight: 600; }
+.x-platforms .code { margin: 8px 0; }
