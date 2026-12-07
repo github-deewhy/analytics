@@ -1,0 +1,53 @@
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    image: analytics-app
+    container_name: analytics
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # localhost only; serve it over HTTPS for public access
+      - "127.0.0.1:${APP_PORT:-18741}:18741"
+    volumes:
+      # optional: MaxMind GeoLite2-Country.mmdb for country detection
+      - ./data:/data:ro
+    networks:
+      - db # the network where the `postgres` container is reachable
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---- test tooling (only with `--profile test`); uses its own throwaway Postgres ----
+  test-db:
+    profiles: [test]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks: [default]
+
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    depends_on:
+      test-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:test@test-db:5432/postgres
+      ALLOW_DESTRUCTIVE_TESTS: "true"
+    networks: [default]
+
+networks:
+  db:
+    external: true
+    name: ${DB_NETWORK:-analytics_db}
